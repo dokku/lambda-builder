@@ -11,6 +11,49 @@ teardown_file() {
   make clean
 }
 
+@test "[cli] version" {
+  run $LAMBDA_BUILDER_BIN version
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 0 ]]
+  [[ -n "$output" ]]
+}
+
+@test "[cli] --version" {
+  run $LAMBDA_BUILDER_BIN --version
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 0 ]]
+  [[ -n "$output" ]]
+}
+
+@test "[cli] build --help" {
+  run $LAMBDA_BUILDER_BIN build --help
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 0 ]]
+  for flag in --build-env --build-image --builder --generate-image --handler --image-env --label --port --quiet --run-image --tag --working-directory --write-procfile --no-color; do
+    [[ "$output" == *"$flag "* ]]
+  done
+  [[ "$output" == *"-t, --tag"* ]]
+}
+
+@test "[cli] build accepts existing flags" {
+  run $LAMBDA_BUILDER_BIN build --quiet --builder go --port 5000 -t foo:bar --label a=b --build-env A=B --image-env A=B --handler h --build-image x --run-image y --generate-image --write-procfile --no-color --working-directory tests/nonexistent
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 1 ]]
+  [[ "$output" == *"does not exist"* ]]
+}
+
+@test "[cli] build rejects unknown flags" {
+  run $LAMBDA_BUILDER_BIN build --nonexistent-flag
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 2 ]]
+  [[ "$output" == *"unknown flag"* ]]
+}
+
 @test "[build] write procfile" {
   skip "This test does not run correctly in Github Actions due to use of embedded docker"
   run $LAMBDA_BUILDER_BIN build --working-directory tests/go --write-procfile

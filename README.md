@@ -21,11 +21,20 @@ go build -ldflags "-X main.Version=0.5.0"
 ## Usage
 
 ```text
-Usage: lambda-builder [--version] [--help] <command> [<args>]
+USAGE
+  lambda-builder <command> [flags]
 
-Available commands are:
-    build      Builds a lambda function
-    version    Return the version of the binary
+COMMANDS
+  build        Builds a lambda function
+  completion   Print or install the shell completion script
+  examples     Show examples for every command
+  version      Return the version of the binary
+
+OPTIONS
+  -h, --help      show help for the app or a command
+  -v, --version   show the version
+
+Run 'lambda-builder help <command>' or 'lambda-builder <command> --help' for more information on a command.
 ```
 
 ### Building an app
