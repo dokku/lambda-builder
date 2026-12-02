@@ -3,18 +3,19 @@ package ui
 import (
 	"os"
 
-	"github.com/mattn/go-isatty"
+	"github.com/josegonzalez/cli-skeleton/command"
 	"github.com/mitchellh/cli"
 	"github.com/rs/zerolog"
 )
-
-var isTerminal bool = false
 
 type ZerologUi struct {
 	StderrLogger   zerolog.Logger
 	StdoutLogger   zerolog.Logger
 	OriginalFields map[string]interface{}
 	Ui             cli.Ui
+
+	stdoutColor bool
+	stderrColor bool
 }
 
 func (u *ZerologUi) Ask(query string) (string, error) {
@@ -23,6 +24,11 @@ func (u *ZerologUi) Ask(query string) (string, error) {
 
 func (u *ZerologUi) AskSecret(query string) (string, error) {
 	return u.Ui.AskSecret(query)
+}
+
+// ColorEnabled reports whether stdout and stderr output is colored
+func (u *ZerologUi) ColorEnabled() (bool, bool) {
+	return u.stdoutColor, u.stderrColor
 }
 
 func (u *ZerologUi) Error(message string) {
@@ -71,15 +77,29 @@ func (u *ZerologUi) Fields(newFields map[string]interface{}) *ZerologUi {
 	return ZerologUiWithFields(u.Ui, fields)
 }
 
+// ZerologUiWithFields returns a ZerologUi that wraps ui. Output is colored
+// following ui when it reports its color settings, which covers --no-color,
+// NO_COLOR, LAMBDA_BUILDER_NO_COLOR, TERM=dumb and non-terminal output.
 func ZerologUiWithFields(ui cli.Ui, fields map[string]interface{}) *ZerologUi {
+	stdoutColor, stderrColor := colorEnabled(ui)
 	return &ZerologUi{
-		StderrLogger:   zerolog.New(HumanWriter{Out: os.Stderr}).With().Fields(fields).Timestamp().Logger(),
-		StdoutLogger:   zerolog.New(HumanWriter{Out: os.Stdout}).With().Fields(fields).Timestamp().Logger(),
+		StderrLogger:   zerolog.New(HumanWriter{Out: os.Stderr, NoColor: !stderrColor}).With().Fields(fields).Timestamp().Logger(),
+		StdoutLogger:   zerolog.New(HumanWriter{Out: os.Stdout, NoColor: !stdoutColor}).With().Fields(fields).Timestamp().Logger(),
 		OriginalFields: fields,
 		Ui:             ui,
+		stdoutColor:    stdoutColor,
+		stderrColor:    stderrColor,
 	}
 }
 
-func init() {
-	isTerminal = isatty.IsTerminal(os.Stdout.Fd())
+// colorEnabled returns the color settings of ui, detecting them from stdout
+// and stderr when ui does not report them
+func colorEnabled(ui cli.Ui) (bool, bool) {
+	if r, ok := ui.(command.ColorReporter); ok {
+		return r.ColorEnabled()
+	}
+
+	return command.ColorEnabled(os.Stdout, "", false), command.ColorEnabled(os.Stderr, "", false)
 }
+
+var _ command.ColorReporter = (*ZerologUi)(nil)

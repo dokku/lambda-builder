@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"lambda-builder/commands"
@@ -24,19 +23,11 @@ func main() {
 
 // Executes the specified subcommand
 func Run(args []string) int {
-	ctx := context.Background()
-	commandMeta := command.SetupRun(ctx, AppName, Version, args)
-	commandMeta.Ui = ui.ZerologUiWithFields(commandMeta.Ui, make(map[string]interface{}, 0))
-	c := cli.NewCLI(AppName, Version)
-	c.Args = os.Args[1:]
-	c.Commands = command.Commands(ctx, commandMeta, Commands)
-	exitCode, err := c.Run()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error executing CLI: %s\n", err.Error())
-		return 1
-	}
-
-	return exitCode
+	return command.Main(context.Background(), AppName, Version, args, Commands,
+		command.WithUi(func(u cli.Ui) cli.Ui {
+			return ui.ZerologUiWithFields(u, make(map[string]interface{}, 0))
+		}),
+	)
 }
 
 // Returns a list of implemented commands

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/josegonzalez/cli-skeleton/command"
+	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 	flag "github.com/spf13/pflag"
 )
@@ -28,7 +29,6 @@ type BuildCommand struct {
 	imageTag         string
 	labels           []string
 	port             int
-	quiet            bool
 	runImage         string
 	workingDirectory string
 	writeProcfile    bool
@@ -46,10 +46,12 @@ func (c *BuildCommand) Help() string {
 	return command.CommandHelp(c)
 }
 
-func (c *BuildCommand) Examples() map[string]string {
-	appName := os.Getenv("CLI_APP_NAME")
-	return map[string]string{
-		"Builds a lambda.zip for the current directory": fmt.Sprintf("%s %s", appName, c.Name()),
+func (c *BuildCommand) Examples() []command.Example {
+	return []command.Example{
+		{
+			Description: "Builds a lambda.zip for the current directory",
+			Command:     fmt.Sprintf("%s %s", c.AppName(), c.Name()),
+		},
 	}
 }
 
@@ -62,10 +64,6 @@ func (c *BuildCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictNothing
 }
 
-func (c *BuildCommand) ParsedArguments(args []string) (map[string]command.Argument, error) {
-	return command.ParseArguments(args, c.Arguments())
-}
-
 func (c *BuildCommand) FlagSet() *flag.FlagSet {
 	workingDirectory, err := os.Getwd()
 	if err != nil {
@@ -74,7 +72,6 @@ func (c *BuildCommand) FlagSet() *flag.FlagSet {
 
 	f := c.Meta.FlagSet(c.Name(), command.FlagSetClient)
 	f.BoolVar(&c.generateRunImage, "generate-image", false, "build a docker image")
-	f.BoolVar(&c.quiet, "quiet", false, "run builder in quiet mode")
 	f.BoolVar(&c.writeProcfile, "write-procfile", false, "writes a Procfile if a handler is specified or detected")
 	f.IntVar(&c.port, "port", -1, "set the default port for the lambda to listen on")
 	f.StringVar(&c.builder, "builder", "", "set the builder to use")
@@ -101,7 +98,6 @@ func (c *BuildCommand) AutocompleteFlags() complete.Flags {
 			"--image-env":         complete.PredictAnything,
 			"--label":             complete.PredictAnything,
 			"--port":              complete.PredictAnything,
-			"--quiet":             complete.PredictNothing,
 			"--run-image":         complete.PredictAnything,
 			"-t":                  complete.PredictAnything,
 			"--tag":               complete.PredictAnything,
@@ -112,30 +108,25 @@ func (c *BuildCommand) AutocompleteFlags() complete.Flags {
 }
 
 func (c *BuildCommand) Run(args []string) int {
-	flags := c.FlagSet()
-	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	if err := flags.Parse(args); err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
+	return command.Execute(c, args, func(arguments map[string]command.Argument) error {
+		return c.run()
+	})
+}
 
+func (c *BuildCommand) run() error {
 	var err error
 	c.workingDirectory, err = filepath.Abs(c.workingDirectory)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
-	logger, ok := c.Ui.(*ui.ZerologUi)
+	logger, ok := zerologUi(c.Ui)
 	if !ok {
-		c.Ui.Error("Unable to fetch logger from cli")
-		return 1
+		return errors.New("Unable to fetch logger from cli")
 	}
 
 	if !io.FolderExists(c.workingDirectory) {
-		c.Ui.Error(fmt.Sprintf("Working directory '%s' does not exist", c.workingDirectory))
-		return 1
+		return fmt.Errorf("Working directory '%s' does not exist", c.workingDirectory)
 	}
 
 	if io.FileExistsInDirectory(c.workingDirectory, "lambda.zip") {
@@ -155,32 +146,29 @@ func (c *BuildCommand) Run(args []string) int {
 		ImageLabels:       c.labels,
 		ImageTag:          c.imageTag,
 		Port:              c.port,
-		RunQuiet:          c.quiet,
+		RunQuiet:          c.IsQuiet(),
 		WorkingDirectory:  c.workingDirectory,
 		WriteProcfile:     c.writeProcfile,
 	}
 
-	logger.LogHeader1("Detecting builder")
+	c.header(logger, "Detecting builder")
 	builder, err := detectBuilder(config)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	c.Ui.Info(fmt.Sprintf("Detected %s builder", builder.Name()))
 
-	logger.LogHeader1(fmt.Sprintf("Building app with image %s", builder.GetBuildImage()))
+	c.header(logger, fmt.Sprintf("Building app with image %s", builder.GetBuildImage()))
 	if err := builder.Execute(); err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	zipPath := filepath.Join(c.workingDirectory, "lambda.zip")
-	logger.LogHeader1(fmt.Sprintf("Wrote %s", zipPath))
+	c.header(logger, fmt.Sprintf("Wrote %s", zipPath))
 	sizeInBytes, err := io.FileSize(zipPath)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error getting filesize for %s: %s", zipPath, err.Error()))
-		return 1
+		return fmt.Errorf("Error getting filesize for %s: %s", zipPath, err.Error())
 	}
 
 	sizeInKB := io.BytesToKilobytes(sizeInBytes)
@@ -192,7 +180,33 @@ func (c *BuildCommand) Run(args []string) int {
 		c.Ui.Info(fmt.Sprintf("Current zip file size: %dMB (%dKB)", sizeInMB, sizeInKB))
 	}
 
-	return 0
+	return nil
+}
+
+// header logs a progress header, unless --quiet was passed
+func (c *BuildCommand) header(logger *ui.ZerologUi, message string) {
+	if c.IsQuiet() {
+		return
+	}
+	logger.LogHeader1(message)
+}
+
+// zerologUi returns the lambda-builder logger, unwrapping any ui wrappers
+// added by the cli framework
+func zerologUi(u cli.Ui) (*ui.ZerologUi, bool) {
+	for u != nil {
+		if z, ok := u.(*ui.ZerologUi); ok {
+			return z, true
+		}
+
+		w, ok := u.(interface{ Unwrap() cli.Ui })
+		if !ok {
+			return nil, false
+		}
+		u = w.Unwrap()
+	}
+
+	return nil, false
 }
 
 func detectBuilder(config builders.Config) (builders.Builder, error) {
