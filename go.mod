@@ -10,7 +10,6 @@ require (
 	github.com/codeclysm/extract/v4 v4.0.2
 	github.com/google/uuid v1.6.0
 	github.com/josegonzalez/cli-skeleton v0.27.0
-	github.com/mattn/go-isatty v0.0.24
 	github.com/mitchellh/cli v1.1.5
 	github.com/posener/complete v1.2.3
 	github.com/rs/zerolog v1.35.1
@@ -33,6 +32,7 @@ require (
 	github.com/juju/errors v1.0.0 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
+	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mitchellh/colorstring v0.0.0-20190213212951-d06e56a500db // indirect
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect

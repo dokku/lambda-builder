@@ -61,6 +61,15 @@ type LambdaYML struct {
 	RunImage   string `yaml:"run_image"`
 }
 
+// logf prints builder progress output, unless the builder runs quietly
+func logf(config Config, format string, args ...interface{}) {
+	if config.RunQuiet {
+		return
+	}
+
+	fmt.Printf(format, args...)
+}
+
 func executeBuilder(script string, config Config) error {
 	if err := executeBuildContainer(script, config); err != nil {
 		return err
@@ -75,7 +84,7 @@ func executeBuilder(script string, config Config) error {
 		os.RemoveAll(taskHostBuildDir)
 	}()
 
-	fmt.Printf("-----> Extracting lambda.zip into build context dir\n")
+	logf(config, "-----> Extracting lambda.zip into build context dir\n")
 	zipPath := filepath.Join(config.WorkingDirectory, "lambda.zip")
 	data, _ := ioutil.ReadFile(zipPath)
 	buffer := bytes.NewBuffer(data)
@@ -88,14 +97,14 @@ func executeBuilder(script string, config Config) error {
 		if handler == "" {
 			fmt.Printf(" !     Unable to detect handler in build directory\n")
 		} else {
-			fmt.Printf("=====> Writing Procfile from handler: %s\n", handler)
+			logf(config, "=====> Writing Procfile from handler: %s\n", handler)
 
-			fmt.Printf("       Writing to working directory\n")
+			logf(config, "       Writing to working directory\n")
 			if err := writeProcfile(handler, config.WorkingDirectory); err != nil {
 				return fmt.Errorf("error writing Procfile to working directory: %w", err)
 			}
 
-			fmt.Printf("       Writing to build directory\n")
+			logf(config, "       Writing to build directory\n")
 			if err := writeProcfile(handler, taskHostBuildDir); err != nil {
 				return fmt.Errorf("error writing Procfile to temporary build directory: %w", err)
 			}
@@ -103,8 +112,8 @@ func executeBuilder(script string, config Config) error {
 	}
 
 	if config.GenerateRunImage {
-		fmt.Printf("=====> Building image\n")
-		fmt.Printf("       Generating temporary Dockerfile\n")
+		logf(config, "=====> Building image\n")
+		logf(config, "       Generating temporary Dockerfile\n")
 
 		dockerfilePath, err := ioutil.TempFile("", "lambda-builder")
 		defer func() {
@@ -119,7 +128,7 @@ func executeBuilder(script string, config Config) error {
 			return err
 		}
 
-		fmt.Printf("       Executing build of %s\n", config.GetImageTag())
+		logf(config, "       Executing build of %s\n", config.GetImageTag())
 		if err := buildDockerImage(taskHostBuildDir, config, "run", dockerfilePath); err != nil {
 			return err
 		}
@@ -129,7 +138,7 @@ func executeBuilder(script string, config Config) error {
 }
 
 func executeBuildContainer(script string, config Config) error {
-	fmt.Printf("       Generating temporary build script\n")
+	logf(config, "       Generating temporary build script\n")
 	scriptPath, err := os.Create(filepath.Join(config.WorkingDirectory, ".lambda-builder"))
 	defer func() {
 		os.Remove(scriptPath.Name())
@@ -143,7 +152,7 @@ func executeBuildContainer(script string, config Config) error {
 		return err
 	}
 
-	fmt.Printf("       Generating temporary Dockerfile\n")
+	logf(config, "       Generating temporary Dockerfile\n")
 	dockerfilePath, err := ioutil.TempFile("", "lambda-builder")
 	defer func() {
 		os.Remove(dockerfilePath.Name())
@@ -157,14 +166,14 @@ func executeBuildContainer(script string, config Config) error {
 		return err
 	}
 
-	fmt.Printf("       Executing build of %s\n", config.GetImageTag())
+	logf(config, "       Executing build of %s\n", config.GetImageTag())
 	if err := buildDockerImage(config.WorkingDirectory, config, "build", dockerfilePath); err != nil {
 		return err
 	}
 
 	defer func() {
 		buildImageTag := fmt.Sprintf("%s-build", config.GetImageTag())
-		fmt.Printf("       Removing build image: %s", buildImageTag)
+		logf(config, "       Removing build image: %s\n", buildImageTag)
 		args := []string{
 			"image",
 			"rm",
@@ -188,7 +197,7 @@ func executeBuildContainer(script string, config Config) error {
 		}
 
 		if _, err := cmd.Execute(ctx); err != nil {
-			fmt.Printf("       Error cleaning up build image: %s", err.Error())
+			fmt.Printf("       Error cleaning up build image: %s\n", err.Error())
 		}
 	}()
 

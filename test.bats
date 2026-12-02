@@ -46,6 +46,34 @@ teardown_file() {
   [[ "$output" == *"does not exist"* ]]
 }
 
+@test "[cli] FORCE_COLOR colors output" {
+  FORCE_COLOR=1 run $LAMBDA_BUILDER_BIN build --working-directory tests/nonexistent
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 1 ]]
+  [[ "$output" == *$'\e['* ]]
+}
+
+@test "[cli] --no-color disables colors" {
+  FORCE_COLOR=1 run $LAMBDA_BUILDER_BIN build --no-color --working-directory tests/nonexistent
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 1 ]]
+  [[ "$output" != *$'\e['* ]]
+
+  FORCE_COLOR=1 run $LAMBDA_BUILDER_BIN --no-color build --working-directory tests/nonexistent
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 1 ]]
+  [[ "$output" != *$'\e['* ]]
+
+  FORCE_COLOR=1 NO_COLOR=1 run $LAMBDA_BUILDER_BIN build --working-directory tests/nonexistent
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 1 ]]
+  [[ "$output" != *$'\e['* ]]
+}
+
 @test "[cli] build rejects unknown flags" {
   run $LAMBDA_BUILDER_BIN build --nonexistent-flag
   echo "output: $output"
@@ -75,6 +103,17 @@ teardown_file() {
   echo "output: $output"
   echo "status: $status"
   [[ "$status" -eq 0 ]]
+}
+
+@test "[build] go quiet" {
+  run $LAMBDA_BUILDER_BIN build --quiet --working-directory tests/go
+  echo "output: $output"
+  echo "status: $status"
+  [[ "$status" -eq 0 ]]
+  [[ -f tests/go/lambda.zip ]]
+  [[ "$output" != *"Detecting builder"* ]]
+  [[ "$output" != *"Generating temporary"* ]]
+  [[ "$output" != *"Current zip file size"* ]]
 }
 
 @test "[build] go without go modules" {
