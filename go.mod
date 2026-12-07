@@ -9,7 +9,7 @@ require (
 	github.com/aws/aws-lambda-go v1.55.1
 	github.com/codeclysm/extract/v4 v4.0.2
 	github.com/google/uuid v1.6.0
-	github.com/josegonzalez/cli-skeleton v0.27.0
+	github.com/josegonzalez/cli-skeleton v0.27.1
 	github.com/mitchellh/cli v1.1.5
 	github.com/posener/complete v1.2.3
 	github.com/rs/zerolog v1.35.1
