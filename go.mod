@@ -9,7 +9,7 @@ require (
 	github.com/aws/aws-lambda-go v1.55.1
 	github.com/codeclysm/extract/v4 v4.0.2
 	github.com/google/uuid v1.6.0
-	github.com/josegonzalez/cli-skeleton v0.27.1
+	github.com/josegonzalez/cli-skeleton v0.27.2
 	github.com/mitchellh/cli v1.1.5
 	github.com/posener/complete v1.2.3
 	github.com/rs/zerolog v1.35.1
@@ -40,7 +40,7 @@ require (
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/ulikunitz/xz v0.5.17 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
